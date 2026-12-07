@@ -1,20 +1,7 @@
-
 <%@ page contentType="text/html; charset=UTF-8"
          pageEncoding="UTF-8" %>
-
-<%!
-    private String escapeHtml(Object value) {
-        if (value == null) {
-            return "";
-        }
-        return value.toString()
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
-    }
-%>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 
 <!DOCTYPE html>
 <html lang="en">
@@ -45,36 +32,36 @@
         <h1>Welcome back</h1>
         <p>Log in to your Local Services Marketplace account.</p>
 
-        <% if ("1".equals(request.getParameter("registered"))) { %>
+        <c:if test="${(param.registered eq '1')}">
             <p class="message success" role="status">
                 Your account has been created. You can now log in.
             </p>
-        <% } %>
+        </c:if>
 
-        <% if ("1".equals(request.getParameter("loggedOut"))) { %>
+        <c:if test="${(param.loggedOut eq '1')}">
             <p class="message success" role="status">
                 You have been logged out.
             </p>
-        <% } %>
+        </c:if>
 
-        <% if ("1".equals(request.getParameter("reset"))) { %>
+        <c:if test="${(param.reset eq '1')}">
             <p class="message success" role="status">
                 Your password has been reset. You can now log in.
             </p>
-        <% } %>
+        </c:if>
 
-        <% if (request.getAttribute("error") != null) { %>
+        <c:if test="${requestScope.error != null}">
             <p class="message error" role="alert">
-                <%= escapeHtml(request.getAttribute("error")) %>
+                <c:out value="${requestScope.error}"/>
             </p>
-        <% } %>
+        </c:if>
 
         <form method="post"
               action="${pageContext.request.contextPath}/login">
 
             <input type="hidden"
                    name="csrfToken"
-                   value="<%= escapeHtml(session.getAttribute("csrfToken")) %>">
+                   value="${fn:escapeXml(sessionScope.csrfToken)}">
 
             <label for="username">Username</label>
             <input type="text"
@@ -82,7 +69,7 @@
                    name="username"
                    autocomplete="username"
                    maxlength="50"
-                   value="<%= escapeHtml(request.getParameter("username")) %>"
+                   value="${fn:escapeXml(param.username)}"
                    required>
 
             <label for="password">Password</label>

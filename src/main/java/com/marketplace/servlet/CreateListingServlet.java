@@ -156,6 +156,10 @@ public class CreateListingServlet extends HttpServlet {
                           HttpServletResponse response)
             throws ServletException, IOException {
 
+        String created = request.getParameter("created");
+        request.setAttribute("listingCreated",
+                created != null && created.matches("[1-9][0-9]*"));
+
         request.getRequestDispatcher(
                         "/WEB-INF/views/create-listing.jsp")
                 .forward(request, response);

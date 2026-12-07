@@ -1,29 +1,7 @@
-
 <%@ page contentType="text/html; charset=UTF-8"
-         pageEncoding="UTF-8"
-         import="com.marketplace.model.User" %>
-
-<%!
-    private String escapeHtml(Object value) {
-        if (value == null) return "";
-
-        return value.toString()
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
-    }
-%>
-
-<%
-    User accountUser = (User) session.getAttribute("user");
-
-    if (accountUser == null) {
-        response.sendRedirect(request.getContextPath() + "/login");
-        return;
-    }
-%>
+         pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 
 <!DOCTYPE html>
 <html lang="en">
@@ -50,38 +28,38 @@
 
         <h1>My Account</h1>
 
-        <% if ("1".equals(request.getParameter("updated"))) { %>
+        <c:if test="${(param.updated eq '1')}">
             <p class="success" role="status">
                 Your profile has been updated successfully.
             </p>
-        <% } %>
+        </c:if>
 
         <div id="profile-view">
 
             <dl>
                 <dt>Username</dt>
-                <dd><%= escapeHtml(accountUser.getUsername()) %></dd>
+                <dd><c:out value="${sessionScope.user.username}"/></dd>
 
                 <dt>Name</dt>
-                <dd><%= escapeHtml(accountUser.getName()) %></dd>
+                <dd><c:out value="${sessionScope.user.name}"/></dd>
 
                 <dt>Email</dt>
-                <dd><%= escapeHtml(accountUser.getEmail()) %></dd>
+                <dd><c:out value="${sessionScope.user.email}"/></dd>
 
                 <dt>Phone number</dt>
                 <dd>
-                    <%= accountUser.getPhoneNumber() == null
-                            || accountUser.getPhoneNumber().isBlank()
-                            ? "Not provided"
-                            : escapeHtml(accountUser.getPhoneNumber()) %>
+                    <c:choose>
+                        <c:when test="${empty sessionScope.user.phoneNumber or sessionScope.user.phoneNumber.isBlank()}">Not provided</c:when>
+                        <c:otherwise><c:out value="${sessionScope.user.phoneNumber}"/></c:otherwise>
+                        </c:choose>
                 </dd>
 
                 <dt>Bio</dt>
                 <dd>
-                    <%= accountUser.getBio() == null
-                            || accountUser.getBio().isBlank()
-                            ? "Not provided"
-                            : escapeHtml(accountUser.getBio()) %>
+                    <c:choose>
+                        <c:when test="${empty sessionScope.user.bio or sessionScope.user.bio.isBlank()}">Not provided</c:when>
+                        <c:otherwise><c:out value="${sessionScope.user.bio}"/></c:otherwise>
+                        </c:choose>
                 </dd>
             </dl>
 
@@ -101,8 +79,7 @@
 
                 <input type="hidden"
                        name="csrfToken"
-                       value="<%= escapeHtml(
-                           session.getAttribute("csrfToken")) %>">
+                       value="${fn:escapeXml(sessionScope.csrfToken)}">
 
                 <label for="firstName">First Name</label>
 
@@ -110,7 +87,7 @@
                        id="firstName"
                        name="firstName"
                        maxlength="100"
-                       value="<%= escapeHtml(accountUser.getFirstName()) %>"
+                       value="${fn:escapeXml(sessionScope.user.firstName)}"
                        required>
 
                 <label for="lastName">Last Name</label>
@@ -119,7 +96,7 @@
                        id="lastName"
                        name="lastName"
                        maxlength="100"
-                       value="<%= escapeHtml(accountUser.getLastName()) %>"
+                       value="${fn:escapeXml(sessionScope.user.lastName)}"
                        required>
 
                 <label for="email">Email</label>
@@ -128,7 +105,7 @@
                        id="email"
                        name="email"
                        maxlength="255"
-                       value="<%= escapeHtml(accountUser.getEmail()) %>"
+                       value="${fn:escapeXml(sessionScope.user.email)}"
                        required>
 
                 <label for="phone">Phone Number</label>
@@ -137,14 +114,14 @@
                        id="phone"
                        name="phone"
                        maxlength="30"
-                       value="<%= escapeHtml(accountUser.getPhoneNumber()) %>">
+                       value="${fn:escapeXml(sessionScope.user.phoneNumber)}">
 
                 <label for="bio">Bio</label>
 
                 <textarea id="bio"
                           name="bio"
                           rows="4"
-                          maxlength="2000"><%= escapeHtml(accountUser.getBio()) %></textarea>
+                          maxlength="2000"><c:out value="${sessionScope.user.bio}"/></textarea>
 
                 <div class="profile-actions">
 

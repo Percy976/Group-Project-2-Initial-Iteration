@@ -1,18 +1,7 @@
-
 <%@ page contentType="text/html; charset=UTF-8"
          pageEncoding="UTF-8" %>
-
-<%!
-    private String escapeHtml(Object value) {
-        if (value == null) return "";
-        return value.toString()
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
-    }
-%>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 
 <!DOCTYPE html>
 <html lang="en">
@@ -47,48 +36,49 @@
             a password reset link.
         </p>
 
-        <% if (Boolean.TRUE.equals(
-                request.getAttribute("submitted"))) { %>
+        <c:choose>
+            <c:when test="${(requestScope.submitted eq true)}">
 
-            <p class="message success" role="status">
-                If an account exists with that email address,
-                a password reset link will be sent.
-            </p>
-
-        <% } else { %>
-
-            <% if (request.getAttribute("error") != null) { %>
-
-                <p class="message error" role="alert">
-                    <%= escapeHtml(request.getAttribute("error")) %>
+                <p class="message success" role="status">
+                    If an account exists with that email address,
+                    a password reset link will be sent.
                 </p>
 
-            <% } %>
+            </c:when>
+            <c:otherwise>
 
-            <form method="post"
-                  action="${pageContext.request.contextPath}/forgot-password">
+                <c:if test="${requestScope.error != null}">
 
-                <input type="hidden"
-                       name="csrfToken"
-                       value="<%= escapeHtml(
-                           session.getAttribute("csrfToken")) %>">
+                    <p class="message error" role="alert">
+                        <c:out value="${requestScope.error}"/>
+                    </p>
 
-                <label for="email">Email Address</label>
+                </c:if>
 
-                <input type="email"
-                       id="email"
-                       name="email"
-                       maxlength="255"
-                       autocomplete="email"
-                       required>
+                <form method="post"
+                      action="${pageContext.request.contextPath}/forgot-password">
 
-                <button type="submit" class="btn btn-primary">
-                    Request Password Reset
-                </button>
+                    <input type="hidden"
+                           name="csrfToken"
+                           value="${fn:escapeXml(sessionScope.csrfToken)}">
 
-            </form>
+                    <label for="email">Email Address</label>
 
-        <% } %>
+                    <input type="email"
+                           id="email"
+                           name="email"
+                           maxlength="255"
+                           autocomplete="email"
+                           required>
+
+                    <button type="submit" class="btn btn-primary">
+                        Request Password Reset
+                    </button>
+
+                </form>
+
+            </c:otherwise>
+        </c:choose>
 
         <p class="auth-footer">
             <a href="${pageContext.request.contextPath}/login">

@@ -87,6 +87,8 @@ public class ListingsServlet extends HttpServlet {
             request.setAttribute("listings", listings);
             request.setAttribute("isBatch", page > 0);
             request.setAttribute("searchQuery", searchQuery);
+            request.setAttribute("searching", !searchQuery.isBlank());
+            request.setAttribute("hasMore", listings.size() == PAGE_SIZE);
 
             request.getRequestDispatcher(
                     "/WEB-INF/views/service-listings.jsp"

@@ -81,7 +81,10 @@ public class ListingDetailsServlet extends HttpServlet {
             if (currentUser != null && currentUser.getUserId() != listing.getProviderId()) {
                 reviewEligibility = reviewDAO.getReviewEligibility(listingId, currentUser.getUserId());
             }
-            request.setAttribute("reviewEligibility", reviewEligibility);
+            request.setAttribute("reviewEligibility",
+                    reviewEligibility == null ? null : reviewEligibility.name());
+            request.setAttribute("isOwner", currentUser != null
+                    && currentUser.getUserId() == listing.getProviderId());
 
             List<ServiceReview> reviews = reviewDAO.findByListingId(listingId);
             if (currentUser != null) {

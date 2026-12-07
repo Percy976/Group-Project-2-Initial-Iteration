@@ -1,37 +1,8 @@
-
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ page import="java.util.List" %>
-<%@ page import="com.marketplace.model.ServiceListing" %>
-<%@ page import="com.marketplace.model.User" %>
-<%!
-    private String escapeHtml(String value) {
-        if (value == null) return "";
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 
-        return value.replace("&", "&amp;")
-                    .replace("<", "&lt;")
-                    .replace(">", "&gt;")
-                    .replace("\"", "&quot;")
-                    .replace("'", "&#39;");
-    }
-%>
-<%
-    List<ServiceListing> listings =
-            (List<ServiceListing>) request.getAttribute("listings");
-
-    boolean isBatch =
-            Boolean.TRUE.equals(request.getAttribute("isBatch"));
-
-    String searchQuery =
-            (String) request.getAttribute("searchQuery");
-
-    boolean searching =
-            searchQuery != null && !searchQuery.isBlank();
-
-    boolean loggedIn =
-            session.getAttribute("user") instanceof User;
-%>
-
-<% if (!isBatch) { %>
+<c:if test="${not requestScope.isBatch}">
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -61,7 +32,7 @@
 
             <input type="search"
                    name="q"
-                   value="<%= escapeHtml(searchQuery) %>"
+                   value="${fn:escapeXml(searchQuery)}"
                    placeholder="Search services or providers...">
 
             <button type="submit" class="btn btn-primary">
@@ -75,20 +46,23 @@
     <section class="browse-header">
         <div>
             <h2>
-                <%= searching ? "Search Results" : "Available Services" %>
+                ${requestScope.searching ? 'Search Results' : 'Available Services'}
             </h2>
 
             <p>
-                <% if (searching) { %>
-                    Showing results for
-                    <strong><%= escapeHtml(searchQuery) %></strong>
-                    —
-                    <a href="${pageContext.request.contextPath}/listings">
-                        Clear search
-                    </a>
-                <% } else { %>
-                    Explore services offered by local providers.
-                <% } %>
+                <c:choose>
+                    <c:when test="${requestScope.searching}">
+                        Showing results for
+                        <strong><c:out value="${searchQuery}"/></strong>
+                        —
+                        <a href="${pageContext.request.contextPath}/listings">
+                            Clear search
+                        </a>
+                    </c:when>
+                    <c:otherwise>
+                        Explore services offered by local providers.
+                    </c:otherwise>
+                </c:choose>
             </p>
         </div>
         <a href="${pageContext.request.contextPath}/listings/create"
@@ -96,59 +70,54 @@
     </section>
 
     <section class="listing-grid" id="listing-grid">
-<% } %>
+</c:if>
 
-<%
-    if (listings != null) {
-        for (ServiceListing listing : listings) {
-%>
+<c:forEach var="listing" items="${listings}">
     <article class="listing-card">
         <div class="listing-body">
-            <h3><%= escapeHtml(listing.getServiceName()) %></h3>
+            <h3><c:out value="${listing.serviceName}"/></h3>
 
             <p class="listing-category">
-                <strong>Category:</strong> <%= escapeHtml(listing.getCategory()) %>
+                <strong>Category:</strong> <c:out value="${listing.category}"/>
             </p>
 
             <p class="description">
-                <%= escapeHtml(listing.getDescription()) %>
+                <c:out value="${listing.description}"/>
             </p>
 
             <p class="provider">
-                Provided by <%= escapeHtml(listing.getProviderName()) %>
+                Provided by <c:out value="${listing.providerName}"/>
             </p>
 
             <div class="listing-footer">
                 <strong>
-                    <% if (listing.getPrice() != null) { %>
-                        $<%= listing.getPrice() %>
-                    <% } else { %>
-                        Contact for pricing
-                    <% } %>
+                    <c:choose>
+                        <c:when test="${listing.price != null}">
+                            $<c:out value="${listing.price}"/>
+                        </c:when>
+                        <c:otherwise>
+                            Contact for pricing
+                        </c:otherwise>
+                    </c:choose>
                 </strong>
 
-                <a href="${pageContext.request.contextPath}/listing?id=<%= listing.getListingId() %>"
+                <a href="${pageContext.request.contextPath}/listing?id=${listing.listingId}"
                    class="btn btn-primary">
                     View Details
                 </a>
             </div>
         </div>
     </article>
-<%
-        }
-    }
-%>
+</c:forEach>
 
-<% if (!isBatch) { %>
+<c:if test="${not requestScope.isBatch}">
     </section>
 
-    <% if (listings == null || listings.isEmpty()) { %>
+    <c:if test="${empty listings}">
         <p>
-            <%= searching
-                    ? "No matching services found. Try a different keyword."
-                    : "No services are currently available." %>
+            ${requestScope.searching ? 'No matching services found. Try a different keyword.' : 'No services are currently available.'}
         </p>
-    <% } %>
+    </c:if>
 
     <div id="scroll-trigger"></div>
 
@@ -173,7 +142,7 @@
 
     let nextPage = 1;
     let loading = false;
-    let hasMore = <%= listings != null && listings.size() == 30 %>;
+    let hasMore = ${requestScope.hasMore};
 
     function showEndMessage() {
         resultsMessage.textContent =
@@ -252,4 +221,4 @@
 
 </body>
 </html>
-<% } %>
+</c:if>

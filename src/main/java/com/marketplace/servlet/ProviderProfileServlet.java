@@ -9,6 +9,7 @@ import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
 
 import java.io.IOException;
 import java.sql.SQLException;
@@ -67,7 +68,15 @@ public class ProviderProfileServlet extends HttpServlet {
                 return;
             }
 
-            request.setAttribute("provider", provider.get());
+            User profile = provider.get();
+            HttpSession session = request.getSession(false);
+            User currentUser = session != null && session.getAttribute("user") instanceof User
+                    ? (User) session.getAttribute("user") : null;
+            request.setAttribute("provider", profile);
+            request.setAttribute("providerName", profile.getName().isBlank()
+                    ? profile.getUsername() : profile.getName());
+            request.setAttribute("ownProfile", currentUser != null
+                    && currentUser.getUserId() == profile.getUserId());
 
             request.setAttribute(
                     "providerListings",

@@ -1,36 +1,7 @@
-
 <%@ page language="java" contentType="text/html; charset=UTF-8"
          pageEncoding="UTF-8" %>
-
-<%!
-    private String escapeHtml(Object value) {
-        if (value == null) {
-            return "";
-        }
-
-        return value.toString()
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
-    }
-%>
-
-<%
-    String contextPath = request.getContextPath();
-    String priceType = request.getParameter("priceType");
-
-    if (priceType == null) {
-        priceType = "NEGOTIABLE";
-    }
-
-    String created = request.getParameter("created");
-    boolean listingCreated = created != null
-            && created.matches("[1-9][0-9]*");
-
-    Object error = request.getAttribute("error");
-%>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 
 <!DOCTYPE html>
 <html lang="en">
@@ -69,7 +40,7 @@
             can find you.
         </p>
 
-        <% if (listingCreated) { %>
+        <c:if test="${requestScope.listingCreated}">
 
             <div class="message success" role="status">
                 Your service listing was created successfully.
@@ -79,23 +50,22 @@
                 to find your listing.
             </div>
 
-        <% } %>
+        </c:if>
 
-        <% if (error != null) { %>
+        <c:if test="${requestScope.error != null}">
 
             <div class="message error" role="alert">
-                <%= escapeHtml(error) %>
+                <c:out value="${requestScope.error}"/>
             </div>
 
-        <% } %>
+        </c:if>
 
         <form method="post"
               action="${pageContext.request.contextPath}/listings/create">
 
             <input type="hidden"
                    name="csrfToken"
-                   value="<%= escapeHtml(
-                       session.getAttribute("csrfToken")) %>">
+                   value="${fn:escapeXml(sessionScope.csrfToken)}">
 
             <label for="title">Service Title</label>
 
@@ -104,8 +74,7 @@
                    name="title"
                    maxlength="150"
                    required
-                   value="<%= escapeHtml(
-                       request.getParameter("title")) %>"
+                   value="${fn:escapeXml(param.title)}"
                    placeholder="Example: Lawn mowing in Ottawa">
 
             <label for="description">Description</label>
@@ -115,7 +84,7 @@
                       maxlength="10000"
                       required
                       placeholder="Explain what you offer and what is included."
-            ><%= escapeHtml(request.getParameter("description")) %></textarea>
+            ><c:out value="${param.description}"/></textarea>
 
             <label for="category">Category</label>
 
@@ -124,8 +93,7 @@
                    name="category"
                    maxlength="100"
                    required
-                   value="<%= escapeHtml(
-                       request.getParameter("category")) %>"
+                   value="${fn:escapeXml(param.category)}"
                    placeholder="Example: Gardening">
 
             <label for="priceType">Price Type</label>
@@ -135,20 +103,17 @@
                     required>
 
                 <option value="NEGOTIABLE"
-                    <%= "NEGOTIABLE".equals(priceType)
-                            ? "selected" : "" %>>
+                    ${((param.priceType == null ? 'NEGOTIABLE' : param.priceType) eq 'NEGOTIABLE') ? 'selected' : ''}>
                     Negotiable
                 </option>
 
                 <option value="FIXED"
-                    <%= "FIXED".equals(priceType)
-                            ? "selected" : "" %>>
+                    ${((param.priceType == null ? 'NEGOTIABLE' : param.priceType) eq 'FIXED') ? 'selected' : ''}>
                     Fixed Price
                 </option>
 
                 <option value="HOURLY"
-                    <%= "HOURLY".equals(priceType)
-                            ? "selected" : "" %>>
+                    ${((param.priceType == null ? 'NEGOTIABLE' : param.priceType) eq 'HOURLY') ? 'selected' : ''}>
                     Hourly Rate
                 </option>
 
@@ -163,8 +128,7 @@
                    max="99999999.99"
                    step="0.01"
                    aria-describedby="priceHint"
-                   value="<%= escapeHtml(
-                       request.getParameter("price")) %>">
+                   value="${fn:escapeXml(param.price)}">
 
             <p class="hint" id="priceHint">
                 Required for fixed or hourly services.

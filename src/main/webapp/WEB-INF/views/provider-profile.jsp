@@ -1,41 +1,6 @@
-
 <%@ page contentType="text/html; charset=UTF-8"
          pageEncoding="UTF-8" %>
-<%@ page import="com.marketplace.model.User" %>
-<%@ page import="com.marketplace.model.ServiceListing" %>
-<%@ page import="java.util.List" %>
-
-<%!
-    private String escapeHtml(Object value) {
-        if (value == null) return "";
-        return value.toString()
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
-    }
-%>
-
-<%
-    User provider = (User) request.getAttribute("provider");
-
-    List<ServiceListing> providerListings =
-            (List<ServiceListing>)
-                    request.getAttribute("providerListings");
-
-    User currentUser =
-            session.getAttribute("user") instanceof User
-                    ? (User) session.getAttribute("user")
-                    : null;
-
-    boolean ownProfile = currentUser != null
-            && currentUser.getUserId() == provider.getUserId();
-
-    String providerName = provider.getName().isBlank()
-            ? provider.getUsername()
-            : provider.getName();
-%>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 
 <!DOCTYPE html>
 <html lang="en">
@@ -45,7 +10,7 @@
           content="width=device-width, initial-scale=1">
 
     <title>
-        <%= escapeHtml(providerName) %>
+        <c:out value="${requestScope.providerName}"/>
         - Local Services Marketplace
     </title>
 
@@ -70,32 +35,34 @@
             </a>
         </p>
 
-        <h1><%= escapeHtml(providerName) %></h1>
+        <h1><c:out value="${requestScope.providerName}"/></h1>
         <p class="provider-subtitle">Service Provider</p>
 
         <h2>About This Provider</h2>
 
-        <% if (provider.getBio() != null
-                && !provider.getBio().isBlank()) { %>
+        <c:choose>
+            <c:when test="${provider.bio != null and not empty provider.bio and not provider.bio.isBlank()}">
 
-            <p class="provider-bio">
-                <%= escapeHtml(provider.getBio()) %>
-            </p>
+                <p class="provider-bio">
+                    <c:out value="${provider.bio}"/>
+                </p>
 
-        <% } else { %>
+            </c:when>
+            <c:otherwise>
 
-            <p class="provider-empty">
-                This provider hasn't added a description yet.
-            </p>
+                <p class="provider-empty">
+                    This provider hasn't added a description yet.
+                </p>
 
-        <% } %>
+            </c:otherwise>
+        </c:choose>
 
-        <% if (ownProfile) { %>
+        <c:if test="${requestScope.ownProfile}">
             <a href="${pageContext.request.contextPath}/account"
                class="btn btn-outline">
                 Edit My Profile
             </a>
-        <% } %>
+        </c:if>
 
     </section>
 
@@ -103,53 +70,58 @@
 
         <h2>Services Offered</h2>
 
-        <% if (providerListings == null
-                || providerListings.isEmpty()) { %>
+        <c:choose>
+            <c:when test="${empty providerListings}">
 
-            <p class="provider-empty">
-                This provider has no active service listings.
-            </p>
+                <p class="provider-empty">
+                    This provider has no active service listings.
+                </p>
 
-        <% } else { %>
+            </c:when>
+            <c:otherwise>
 
-            <div class="provider-listings">
+                <div class="provider-listings">
 
-                <% for (ServiceListing listing : providerListings) { %>
+                    <c:forEach var="listing" items="${providerListings}">
 
-                    <article class="provider-listing">
+                        <article class="provider-listing">
 
-                        <h3>
-                            <%= escapeHtml(listing.getServiceName()) %>
-                        </h3>
+                            <h3>
+                                <c:out value="${listing.serviceName}"/>
+                            </h3>
 
-                        <p class="listing-description">
-                            <%= escapeHtml(listing.getDescription()) %>
-                        </p>
+                            <p class="listing-description">
+                                <c:out value="${listing.description}"/>
+                            </p>
 
-                        <div class="provider-listing-footer">
+                            <div class="provider-listing-footer">
 
-                            <strong>
-                                <% if (listing.getPrice() != null) { %>
-                                    $<%= listing.getPrice() %>
-                                <% } else { %>
-                                    Contact for pricing
-                                <% } %>
-                            </strong>
+                                <strong>
+                                    <c:choose>
+                                        <c:when test="${listing.price != null}">
+                                            $<c:out value="${listing.price}"/>
+                                        </c:when>
+                                        <c:otherwise>
+                                            Contact for pricing
+                                        </c:otherwise>
+                                    </c:choose>
+                                </strong>
 
-                            <a class="btn btn-primary"
-                               href="${pageContext.request.contextPath}/listing?id=<%= listing.getListingId() %>">
-                                View Details
-                            </a>
+                                <a class="btn btn-primary"
+                                   href="${pageContext.request.contextPath}/listing?id=${listing.listingId}">
+                                    View Details
+                                </a>
 
-                        </div>
+                            </div>
 
-                    </article>
+                        </article>
 
-                <% } %>
+                    </c:forEach>
 
-            </div>
+                </div>
 
-        <% } %>
+            </c:otherwise>
+        </c:choose>
 
     </section>
 

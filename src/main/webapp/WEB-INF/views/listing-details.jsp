@@ -1,46 +1,7 @@
-
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ page import="com.marketplace.model.ServiceListing" %>
-<%@ page import="com.marketplace.model.ServiceReview" %>
-<%@ page import="com.marketplace.model.User" %>
-<%@ page import="com.marketplace.dao.JdbcReviewDAO" %>
-<%@ page import="java.util.List" %>
-
-<%!
-    private String escapeHtml(Object value) {
-        if (value == null) return "";
-
-        return value.toString()
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
-    }
-%>
-
-<%
-    ServiceListing listing =
-            (ServiceListing) request.getAttribute("listing");
-
-    List<ServiceReview> reviews =
-            (List<ServiceReview>) request.getAttribute("reviews");
-
-    Double averageRating =
-            (Double) request.getAttribute("averageRating");
-
-    User currentUser = session.getAttribute("user") instanceof User
-            ? (User) session.getAttribute("user")
-            : null;
-
-    boolean isOwner = currentUser != null
-            && currentUser.getUserId() == listing.getProviderId();
-
-    JdbcReviewDAO.ReviewEligibility reviewEligibility =
-            (JdbcReviewDAO.ReviewEligibility) request.getAttribute("reviewEligibility");
-
-    String csrf = escapeHtml(session.getAttribute("csrfToken"));
-%>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
+<%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
 
 <!DOCTYPE html>
 <html lang="en">
@@ -50,7 +11,7 @@
           content="width=device-width, initial-scale=1">
 
     <title>
-        <%= escapeHtml(listing.getServiceName()) %>
+        <c:out value="${listing.serviceName}"/>
         - Local Services Marketplace
     </title>
 
@@ -75,115 +36,122 @@
             </a>
         </p>
 
-        <h1><%= escapeHtml(listing.getServiceName()) %></h1>
+        <h1><c:out value="${listing.serviceName}"/></h1>
 
         <p class="provider">
             Provided by
-            <a href="${pageContext.request.contextPath}/provider?id=<%= listing.getProviderId() %>">
+            <a href="${pageContext.request.contextPath}/provider?id=${listing.providerId}">
                 <strong>
-                    <%= escapeHtml(listing.getProviderName()) %>
+                    <c:out value="${listing.providerName}"/>
                 </strong>
             </a>
         </p>
 
         <p class="listing-category">
             <strong>Category:</strong>
-            <%= escapeHtml(listing.getCategory()) %>
+            <c:out value="${listing.category}"/>
         </p>
 
         <h2>About This Service</h2>
 
         <p class="description">
-            <%= escapeHtml(listing.getDescription()) %>
+            <c:out value="${listing.description}"/>
         </p>
 
         <h2>Pricing</h2>
 
         <p>
-            <% if (listing.getPrice() != null) { %>
-                $<%= listing.getPrice() %>
-            <% } else { %>
-                Contact for pricing
-            <% } %>
+            <c:choose>
+                <c:when test="${listing.price != null}">
+                    $<c:out value="${listing.price}"/>
+                </c:when>
+                <c:otherwise>
+                    Contact for pricing
+                </c:otherwise>
+            </c:choose>
         </p>
 
-        <% if (!isOwner) { %>
+        <c:if test="${not requestScope.isOwner}">
 
             <section id="request-service"
                      style="margin-top: 30px;">
 
                 <h2>Request This Service</h2>
 
-                <% if ("invalid".equals(
-                        request.getParameter("requestError"))) { %>
+                <c:choose>
+                    <c:when test="${(param.requestError eq 'invalid')}">
 
-                    <p role="alert" style="color: #a51c1c;">
-                        Please enter a message of 1–2000 characters.
-                    </p>
+                        <p role="alert" style="color: #a51c1c;">
+                            Please enter a message of 1–2000 characters.
+                        </p>
 
-                <% } else if ("notallowed".equals(
-                        request.getParameter("requestError"))) { %>
+                    </c:when>
+                    <c:when test="${(param.requestError eq 'notallowed')}">
 
-                    <p role="alert" style="color: #a51c1c;">
-                        This listing is no longer available
-                        for service requests.
-                    </p>
+                        <p role="alert" style="color: #a51c1c;">
+                            This listing is no longer available
+                            for service requests.
+                        </p>
 
-                <% } %>
+                    </c:when>
+                </c:choose>
 
-                <% if (currentUser == null) { %>
+                <c:choose>
+                    <c:when test="${sessionScope.user == null}">
 
-                    <p>
-                        Log in to send a request to this provider.
-                    </p>
+                        <p>
+                            Log in to send a request to this provider.
+                        </p>
 
-                    <a href="${pageContext.request.contextPath}/login"
-                       class="btn btn-primary">
-                        Log In to Request Service
-                    </a>
+                        <a href="${pageContext.request.contextPath}/login"
+                           class="btn btn-primary">
+                            Log In to Request Service
+                        </a>
 
-                <% } else { %>
+                    </c:when>
+                    <c:otherwise>
 
-                    <p>
-                        Tell the provider what work you need done.
-                    </p>
+                        <p>
+                            Tell the provider what work you need done.
+                        </p>
 
-                    <form method="post"
-                          action="${pageContext.request.contextPath}/requests">
+                        <form method="post"
+                              action="${pageContext.request.contextPath}/requests">
 
-                        <input type="hidden"
-                               name="csrfToken"
-                               value="<%= csrf %>">
+                            <input type="hidden"
+                                   name="csrfToken"
+                                   value="${fn:escapeXml(sessionScope.csrfToken)}">
 
-                        <input type="hidden"
-                               name="action"
-                               value="create">
+                            <input type="hidden"
+                                   name="action"
+                                   value="create">
 
-                        <input type="hidden"
-                               name="listingId"
-                               value="<%= listing.getListingId() %>">
+                            <input type="hidden"
+                                   name="listingId"
+                                   value="${listing.listingId}">
 
-                        <label for="request-message">
-                            Your Message
-                        </label>
+                            <label for="request-message">
+                                Your Message
+                            </label>
 
-                        <textarea id="request-message"
-                                  name="message"
-                                  rows="5"
-                                  maxlength="2000"
-                                  required
-                                  style="display:block;width:100%;box-sizing:border-box;padding:12px;margin:10px 0 16px;border:1px solid #cbd5d1;border-radius:6px;font:inherit;"></textarea>
+                            <textarea id="request-message"
+                                      name="message"
+                                      rows="5"
+                                      maxlength="2000"
+                                      required
+                                      style="display:block;width:100%;box-sizing:border-box;padding:12px;margin:10px 0 16px;border:1px solid #cbd5d1;border-radius:6px;font:inherit;"></textarea>
 
-                        <button type="submit" class="btn btn-primary">
-                            Submit Service Request
-                        </button>
-                    </form>
+                            <button type="submit" class="btn btn-primary">
+                                Submit Service Request
+                            </button>
+                        </form>
 
-                <% } %>
+                    </c:otherwise>
+                </c:choose>
 
             </section>
 
-        <% } %>
+        </c:if>
 
     </section>
 
@@ -191,158 +159,166 @@
 
         <h2>Customer Reviews</h2>
 
-        <% if (averageRating != null) { %>
+        <c:choose>
+            <c:when test="${averageRating != null}">
 
-            <p>
-                <strong>Average Rating:</strong>
-                <%= String.format("%.1f", averageRating) %> / 5
-            </p>
+                <p>
+                    <strong>Average Rating:</strong>
+                    <fmt:formatNumber value="${averageRating}" pattern="0.0" groupingUsed="false"/> / 5
+                </p>
 
-        <% } else { %>
+            </c:when>
+            <c:otherwise>
 
-            <p>No ratings yet.</p>
+                <p>No ratings yet.</p>
 
-        <% } %>
+            </c:otherwise>
+        </c:choose>
 
-        <% String reviewFeedback = request.getParameter("reviewSuccess"); %>
-        <% if ("1".equals(reviewFeedback) || "created".equals(reviewFeedback)) { %>
-            <p class="review-feedback success" role="status">Your review was submitted successfully.</p>
-        <% } else if ("updated".equals(reviewFeedback)) { %>
-            <p class="review-feedback success" role="status">Your review was updated successfully.</p>
-        <% } else if ("deleted".equals(reviewFeedback)) { %>
-            <p class="review-feedback success" role="status">Your review was deleted successfully.</p>
-        <% } %>
+        <c:choose>
+            <c:when test="${(param.reviewSuccess eq '1') or (param.reviewSuccess eq 'created')}">
+                <p class="review-feedback success" role="status">Your review was submitted successfully.</p>
+            </c:when>
+            <c:when test="${(param.reviewSuccess eq 'updated')}">
+                <p class="review-feedback success" role="status">Your review was updated successfully.</p>
+            </c:when>
+            <c:when test="${(param.reviewSuccess eq 'deleted')}">
+                <p class="review-feedback success" role="status">Your review was deleted successfully.</p>
+            </c:when>
+        </c:choose>
 
-        <% String reviewErrorMessage = request.getParameter("reviewError"); %>
-        <% if ("notowner".equals(reviewErrorMessage)) { %>
-            <p class="review-feedback error" role="alert">Review not found, or you do not have permission to modify it.</p>
-        <% } else if ("invalid".equals(reviewErrorMessage)) { %>
-            <p class="review-feedback error" role="alert">Please provide valid review information.</p>
-        <% } else if ("ineligible".equals(reviewErrorMessage)) { %>
-            <p class="review-feedback error" role="alert">You can only review your own completed service requests for this listing.</p>
-        <% } else if ("duplicate".equals(reviewErrorMessage)) { %>
-            <p class="review-feedback error" role="alert">You have already reviewed this request.</p>
-        <% } %>
+        <c:choose>
+            <c:when test="${(param.reviewError eq 'notowner')}">
+                <p class="review-feedback error" role="alert">Review not found, or you do not have permission to modify it.</p>
+            </c:when>
+            <c:when test="${(param.reviewError eq 'invalid')}">
+                <p class="review-feedback error" role="alert">Please provide valid review information.</p>
+            </c:when>
+            <c:when test="${(param.reviewError eq 'ineligible')}">
+                <p class="review-feedback error" role="alert">You can only review your own completed service requests for this listing.</p>
+            </c:when>
+            <c:when test="${(param.reviewError eq 'duplicate')}">
+                <p class="review-feedback error" role="alert">You have already reviewed this request.</p>
+            </c:when>
+        </c:choose>
 
-        <% if (reviews != null && !reviews.isEmpty()) { %>
-            <% for (ServiceReview review : reviews) {
-                int reviewId = review.getReviewId();
-                boolean ownsReview = currentUser != null
-                        && currentUser.getUserId() == review.getCustomerId();
-            %>
-                <article class="review">
-                    <div id="review-view-<%= reviewId %>" class="review-view">
-                        <p class="review-rating"><%= review.getRating() %>/5</p>
-                        <h3 class="review-title"><%= escapeHtml(review.getTitle()) %></h3>
-                        <p class="review-description"><%= escapeHtml(review.getDescription()) %></p>
+        <c:choose>
+            <c:when test="${not empty reviews}">
+                <c:forEach var="review" items="${reviews}">
+                    <article class="review">
+                        <div id="review-view-${review.reviewId}" class="review-view">
+                            <p class="review-rating">${review.rating}/5</p>
+                            <h3 class="review-title"><c:out value="${review.title}"/></h3>
+                            <p class="review-description"><c:out value="${review.description}"/></p>
 
-                        <% if (ownsReview) { %>
-                            <div class="review-actions">
-                                <button type="button" class="btn btn-outline"
-                                        onclick="toggleReviewEdit(<%= reviewId %>, true)">Edit</button>
-                                <button type="submit" form="delete-review-<%= reviewId %>"
-                                        class="btn btn-danger">Delete</button>
-                            </div>
-                        <% } %>
-                    </div>
-
-                    <% if (ownsReview) { %>
-                        <div id="review-editor-<%= reviewId %>" class="review-editor" hidden>
-                            <form method="post" action="${pageContext.request.contextPath}/review">
-                                <input type="hidden" name="csrfToken" value="<%= csrf %>">
-                                <input type="hidden" name="action" value="update">
-                                <input type="hidden" name="listingId" value="<%= listing.getListingId() %>">
-                                <input type="hidden" name="reviewId" value="<%= reviewId %>">
-
-                                <label for="review-rating-<%= reviewId %>">Rating</label>
-                                <select id="review-rating-<%= reviewId %>" name="rating" required>
-                                    <% for (int stars = 5; stars >= 1; stars--) {
-                                        String ratingLabel;
-                                        switch (stars) {
-                                            case 5: ratingLabel = "Excellent"; break;
-                                            case 4: ratingLabel = "Good"; break;
-                                            case 3: ratingLabel = "Average"; break;
-                                            case 2: ratingLabel = "Poor"; break;
-                                            default: ratingLabel = "Terrible";
-                                        }
-                                    %>
-                                        <option value="<%= stars %>" <%= stars == review.getRating() ? "selected" : "" %>><%= stars %> - <%= ratingLabel %></option>
-                                    <% } %>
-                                </select>
-
-                                <label for="review-title-<%= reviewId %>">Review Title</label>
-                                <input id="review-title-<%= reviewId %>" type="text" name="title"
-                                       maxlength="150" value="<%= escapeHtml(review.getTitle()) %>" required>
-
-                                <label for="review-description-<%= reviewId %>">Review Description</label>
-                                <textarea id="review-description-<%= reviewId %>" name="description"
-                                          rows="5" required><%= escapeHtml(review.getDescription()) %></textarea>
-
+                            <c:if test="${not empty sessionScope.user and sessionScope.user.userId == review.customerId}">
                                 <div class="review-actions">
-                                    <button type="submit" class="btn btn-primary">Save Changes</button>
                                     <button type="button" class="btn btn-outline"
-                                            onclick="toggleReviewEdit(<%= reviewId %>, false)">Cancel</button>
-                                    <button type="submit" form="delete-review-<%= reviewId %>"
+                                            onclick="toggleReviewEdit(${review.reviewId}, true)">Edit</button>
+                                    <button type="submit" form="delete-review-${review.reviewId}"
                                             class="btn btn-danger">Delete</button>
                                 </div>
-                            </form>
+                            </c:if>
                         </div>
 
-                        <form id="delete-review-<%= reviewId %>" class="delete-form"
-                              method="post" action="${pageContext.request.contextPath}/review"
-                              onsubmit="return confirm('Delete this review permanently?');">
-                            <input type="hidden" name="csrfToken" value="<%= csrf %>">
-                            <input type="hidden" name="action" value="delete">
-                            <input type="hidden" name="listingId" value="<%= listing.getListingId() %>">
-                            <input type="hidden" name="reviewId" value="<%= reviewId %>">
-                        </form>
-                    <% } %>
-                </article>
-            <% } %>
-        <% } else { %>
-            <p>There are no reviews for this service yet.</p>
-        <% } %>
+                        <c:if test="${not empty sessionScope.user and sessionScope.user.userId == review.customerId}">
+                            <div id="review-editor-${review.reviewId}" class="review-editor" hidden>
+                                <form method="post" action="${pageContext.request.contextPath}/review">
+                                    <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.csrfToken)}">
+                                    <input type="hidden" name="action" value="update">
+                                    <input type="hidden" name="listingId" value="${listing.listingId}">
+                                    <input type="hidden" name="reviewId" value="${review.reviewId}">
+
+                                    <label for="review-rating-${review.reviewId}">Rating</label>
+                                    <select id="review-rating-${review.reviewId}" name="rating" required>
+                                        <c:forEach var="ratingIndex" begin="1" end="5">
+                                            <c:set var="stars" value="${6 - ratingIndex}"/>
+                                            <option value="${stars}" ${stars == review.rating ? 'selected' : ''}>${stars} - ${stars == 5 ? 'Excellent' : stars == 4 ? 'Good' : stars == 3 ? 'Average' : stars == 2 ? 'Poor' : 'Terrible'}</option>
+                                        </c:forEach>
+                                    </select>
+
+                                    <label for="review-title-${review.reviewId}">Review Title</label>
+                                    <input id="review-title-${review.reviewId}" type="text" name="title"
+                                           maxlength="150" value="${fn:escapeXml(review.title)}" required>
+
+                                    <label for="review-description-${review.reviewId}">Review Description</label>
+                                    <textarea id="review-description-${review.reviewId}" name="description"
+                                              rows="5" required><c:out value="${review.description}"/></textarea>
+
+                                    <div class="review-actions">
+                                        <button type="submit" class="btn btn-primary">Save Changes</button>
+                                        <button type="button" class="btn btn-outline"
+                                                onclick="toggleReviewEdit(${review.reviewId}, false)">Cancel</button>
+                                        <button type="submit" form="delete-review-${review.reviewId}"
+                                                class="btn btn-danger">Delete</button>
+                                    </div>
+                                </form>
+                            </div>
+
+                            <form id="delete-review-${review.reviewId}" class="delete-form"
+                                  method="post" action="${pageContext.request.contextPath}/review"
+                                  onsubmit="return confirm('Delete this review permanently?');">
+                                <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.csrfToken)}">
+                                <input type="hidden" name="action" value="delete">
+                                <input type="hidden" name="listingId" value="${listing.listingId}">
+                                <input type="hidden" name="reviewId" value="${review.reviewId}">
+                            </form>
+                        </c:if>
+                    </article>
+                </c:forEach>
+            </c:when>
+            <c:otherwise>
+                <p>There are no reviews for this service yet.</p>
+            </c:otherwise>
+        </c:choose>
 
     </section>
 
     <section class="review-form" id="review-form">
         <h2>Write a Review</h2>
 
-        <% if (currentUser == null) { %>
-            <p>Log in to review a service after completing a service request.</p>
-        <% } else if (isOwner) { %>
-            <p>You cannot review your own service listing.</p>
-        <% } else if (reviewEligibility == JdbcReviewDAO.ReviewEligibility.NO_REQUEST) { %>
-            <p>You cannot write a review because you have not requested this service.</p>
-        <% } else if (reviewEligibility == JdbcReviewDAO.ReviewEligibility.NOT_COMPLETED) { %>
-            <p>You can review this service after your service request has been marked completed.</p>
-        <% } else if (reviewEligibility == JdbcReviewDAO.ReviewEligibility.ALREADY_REVIEWED) { %>
-            <p>You have already reviewed your completed service request. You can edit or delete your review above.</p>
-        <% } else if (reviewEligibility == JdbcReviewDAO.ReviewEligibility.ELIGIBLE) { %>
-            <form method="post" action="${pageContext.request.contextPath}/review">
-                <input type="hidden" name="csrfToken" value="<%= csrf %>">
-                <input type="hidden" name="action" value="create">
-                <input type="hidden" name="listingId" value="<%= listing.getListingId() %>">
+        <c:choose>
+            <c:when test="${sessionScope.user == null}">
+                <p>Log in to review a service after completing a service request.</p>
+            </c:when>
+            <c:when test="${requestScope.isOwner}">
+                <p>You cannot review your own service listing.</p>
+            </c:when>
+            <c:when test="${reviewEligibility == 'NO_REQUEST'}">
+                <p>You cannot write a review because you have not requested this service.</p>
+            </c:when>
+            <c:when test="${reviewEligibility == 'NOT_COMPLETED'}">
+                <p>You can review this service after your service request has been marked completed.</p>
+            </c:when>
+            <c:when test="${reviewEligibility == 'ALREADY_REVIEWED'}">
+                <p>You have already reviewed your completed service request. You can edit or delete your review above.</p>
+            </c:when>
+            <c:when test="${reviewEligibility == 'ELIGIBLE'}">
+                <form method="post" action="${pageContext.request.contextPath}/review">
+                    <input type="hidden" name="csrfToken" value="${fn:escapeXml(sessionScope.csrfToken)}">
+                    <input type="hidden" name="action" value="create">
+                    <input type="hidden" name="listingId" value="${listing.listingId}">
 
-                <label for="rating">Rating</label>
-                <select id="rating" name="rating" required>
-                    <option value="">Choose a rating</option>
-                    <option value="5">5 - Excellent</option>
-                    <option value="4">4 - Good</option>
-                    <option value="3">3 - Average</option>
-                    <option value="2">2 - Poor</option>
-                    <option value="1">1 - Terrible</option>
-                </select>
+                    <label for="rating">Rating</label>
+                    <select id="rating" name="rating" required>
+                        <option value="">Choose a rating</option>
+                        <option value="5">5 - Excellent</option>
+                        <option value="4">4 - Good</option>
+                        <option value="3">3 - Average</option>
+                        <option value="2">2 - Poor</option>
+                        <option value="1">1 - Terrible</option>
+                    </select>
 
-                <label for="title">Review Title</label>
-                <input type="text" id="title" name="title" maxlength="150" required>
+                    <label for="title">Review Title</label>
+                    <input type="text" id="title" name="title" maxlength="150" required>
 
-                <label for="description">Review Description</label>
-                <textarea id="description" name="description" rows="5" required></textarea>
+                    <label for="description">Review Description</label>
+                    <textarea id="description" name="description" rows="5" required></textarea>
 
-                <button type="submit" class="btn btn-primary">Submit Review</button>
-            </form>
-        <% } %>
+                    <button type="submit" class="btn btn-primary">Submit Review</button>
+                </form>
+            </c:when>
+        </c:choose>
     </section>
 
 </main>

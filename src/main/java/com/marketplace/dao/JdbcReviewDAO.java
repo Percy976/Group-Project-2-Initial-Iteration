@@ -211,7 +211,19 @@ public class JdbcReviewDAO {
     /**
      * Represents MyReviewRow in the marketplace application.
      */
-    public record MyReviewRow(ServiceReview review, String listingName) {}
+    public record MyReviewRow(ServiceReview review, String listingName) {
+        /**
+         * Returns the review for display.
+         * @return the review
+         */
+        public ServiceReview getReview() { return review; }
+
+        /**
+         * Returns the name of the reviewed listing.
+         * @return the listing name
+         */
+        public String getListingName() { return listingName; }
+    }
 
     /**
      * Retrieves reviews associated with the specified listing.

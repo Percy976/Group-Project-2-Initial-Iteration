@@ -1,20 +1,7 @@
-
 <%@ page contentType="text/html; charset=UTF-8"
          pageEncoding="UTF-8" %>
-
-<%!
-    private String escapeHtml(Object value) {
-        if (value == null) {
-            return "";
-        }
-        return value.toString()
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
-    }
-%>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 
 <!DOCTYPE html>
 <html lang="en">
@@ -49,18 +36,18 @@
             with the same account.
         </p>
 
-        <% if (request.getAttribute("error") != null) { %>
+        <c:if test="${requestScope.error != null}">
             <p class="message error" role="alert">
-                <%= escapeHtml(request.getAttribute("error")) %>
+                <c:out value="${requestScope.error}"/>
             </p>
-        <% } %>
+        </c:if>
 
         <form method="post"
               action="${pageContext.request.contextPath}/register">
 
             <input type="hidden"
                    name="csrfToken"
-                   value="<%= escapeHtml(session.getAttribute("csrfToken")) %>">
+                   value="${fn:escapeXml(sessionScope.csrfToken)}">
 
             <label for="username">Username</label>
             <input type="text"
@@ -71,7 +58,7 @@
                    maxlength="50"
                    pattern="[A-Za-z0-9_]{3,50}"
                    aria-describedby="usernameHint"
-                   value="<%= escapeHtml(request.getParameter("username")) %>"
+                   value="${fn:escapeXml(param.username)}"
                    required>
 
             <p id="usernameHint" class="hint">
@@ -84,7 +71,7 @@
                    name="firstName"
                    autocomplete="given-name"
                    maxlength="100"
-                   value="<%= escapeHtml(request.getParameter("firstName")) %>"
+                   value="${fn:escapeXml(param.firstName)}"
                    required>
 
             <label for="lastName">Last Name</label>
@@ -93,7 +80,7 @@
                    name="lastName"
                    autocomplete="family-name"
                    maxlength="100"
-                   value="<%= escapeHtml(request.getParameter("lastName")) %>"
+                   value="${fn:escapeXml(param.lastName)}"
                    required>
 
             <label for="email">Email</label>
@@ -102,7 +89,7 @@
                    name="email"
                    autocomplete="email"
                    maxlength="255"
-                   value="<%= escapeHtml(request.getParameter("email")) %>"
+                   value="${fn:escapeXml(param.email)}"
                    required>
 
             <label for="phoneNumber">Phone Number (optional)</label>
@@ -111,7 +98,7 @@
                    name="phoneNumber"
                    autocomplete="tel"
                    maxlength="30"
-                   value="<%= escapeHtml(request.getParameter("phoneNumber")) %>">
+                   value="${fn:escapeXml(param.phoneNumber)}">
 
             <label for="password">Password</label>
             <input type="password"

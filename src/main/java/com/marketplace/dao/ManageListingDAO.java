@@ -24,6 +24,48 @@ public class ManageListingDAO {
         public BigDecimal price;
         public String priceType;
         public String status;
+
+        /**
+         * Returns the listing id.
+         * @return the listing id
+         */
+        public int getId() { return id; }
+
+        /**
+         * Returns the listing title.
+         * @return the listing title
+         */
+        public String getTitle() { return title; }
+
+        /**
+         * Returns the listing description.
+         * @return the listing description
+         */
+        public String getDescription() { return description; }
+
+        /**
+         * Returns the listing category.
+         * @return the listing category
+         */
+        public String getCategory() { return category; }
+
+        /**
+         * Returns the listing price.
+         * @return the listing price
+         */
+        public BigDecimal getPrice() { return price; }
+
+        /**
+         * Returns the listing price type.
+         * @return the listing price type
+         */
+        public String getPriceType() { return priceType; }
+
+        /**
+         * Returns the listing status.
+         * @return the listing status
+         */
+        public String getStatus() { return status; }
     }
 
     /**
