@@ -1,17 +1,22 @@
-
 package com.marketplace.servlet;
-
-import com.marketplace.dao.JdbcServiceRequestDAO;
-import com.marketplace.model.User;
-import com.marketplace.service.ServiceRequestService;
-
-import javax.servlet.ServletException;
-import javax.servlet.annotation.WebServlet;
-import javax.servlet.http.*;
 
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.UUID;
+
+import javax.servlet.ServletException;
+import javax.servlet.annotation.WebServlet;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
+
+import com.marketplace.dao.JdbcServiceRequestDAO;
+import com.marketplace.model.User;
+import com.marketplace.service.ServiceRequestService;
+import com.marketplace.service.request.ServiceRequestAuditObserver;
+import com.marketplace.service.request.ServiceRequestEventPublisher;
+import com.marketplace.service.request.ServiceRequestStatusEvent;
 
 /**
  * Handles customer requests and provider responses.
@@ -24,12 +29,16 @@ public class ServiceRequestServlet extends HttpServlet {
     private final JdbcServiceRequestDAO dao =
             new JdbcServiceRequestDAO();
 
-    private final ServiceRequestService service = new ServiceRequestService();
+    private final ServiceRequestService service =
+            new ServiceRequestService();
+
+    private final ServiceRequestEventPublisher eventPublisher =
+            new ServiceRequestEventPublisher();
 
     /**
      * Handles HTTP GET requests for this servlet.
      * @param request the HTTP request
-     * @param response the response
+     * @param response the HTTP response
      * @throws ServletException if the servlet cannot complete the request
      * @throws IOException if an I/O operation fails
      */
@@ -76,7 +85,7 @@ public class ServiceRequestServlet extends HttpServlet {
     /**
      * Handles HTTP POST requests for this servlet.
      * @param request the HTTP request
-     * @param response the response
+     * @param response the HTTP response
      * @throws ServletException if the servlet cannot complete the request
      * @throws IOException if an I/O operation fails
      */
@@ -126,8 +135,47 @@ public class ServiceRequestServlet extends HttpServlet {
             String providerResponse =
                     request.getParameter("providerResponse");
 
-            boolean updated = service.updateStatus(requestId, user.getUserId(),
-                    action, providerResponse);
+            boolean updated = service.updateStatus(
+                    requestId,
+                    user.getUserId(),
+                    action,
+                    providerResponse);
+
+            if (updated) {
+                String previousStatus;
+                String newStatus;
+
+                switch (action) {
+                    case "accept":
+                        previousStatus = "PENDING";
+                        newStatus = "ACCEPTED";
+                        break;
+
+                    case "decline":
+                        previousStatus = "PENDING";
+                        newStatus = "DECLINED";
+                        break;
+
+                    case "complete":
+                        previousStatus = "ACCEPTED";
+                        newStatus = "COMPLETED";
+                        break;
+
+                    case "cancel":
+                        previousStatus = "PENDING";
+                        newStatus = "CANCELLED";
+                        break;
+
+                    default:
+                        throw new IllegalArgumentException("Invalid action");
+                }
+
+                ServiceRequestStatusEvent event =
+                        new ServiceRequestStatusEvent(
+                                requestId, previousStatus, newStatus);
+
+                eventPublisher.notifyObservers(event);
+            }
 
             redirect(request, response,
                     updated ? "updated" : "notallowed");
@@ -141,11 +189,16 @@ public class ServiceRequestServlet extends HttpServlet {
         }
     }
 
+    @Override
+    public void init() throws ServletException {
+        eventPublisher.addObserver(new ServiceRequestAuditObserver());
+    }
+
     /**
      * Submits a request for an available service listing.
      * @param request the HTTP request
-     * @param response the response
-     * @param user the user
+     * @param response the HTTP response
+     * @param user the authenticated user
      * @throws IOException if an I/O operation fails
      * @throws SQLException if the database operation fails
      */
@@ -159,11 +212,16 @@ public class ServiceRequestServlet extends HttpServlet {
         String message = request.getParameter("message");
 
         boolean created;
+
         try {
-            created = service.create(listingId, user.getUserId(), message);
+            created = service.create(
+                    listingId, user.getUserId(), message);
+
         } catch (IllegalArgumentException e) {
-            response.sendRedirect(request.getContextPath() + "/listing?id="
-                    + listingId + "&requestError=invalid");
+            response.sendRedirect(
+                    request.getContextPath()
+                            + "/listing?id=" + listingId
+                            + "&requestError=invalid");
             return;
         }
 
@@ -179,7 +237,7 @@ public class ServiceRequestServlet extends HttpServlet {
 
     /**
      * Parses a numeric identifier from an HTTP parameter.
-     * @param value the value
+     * @param value the supplied value
      * @return the parsed identifier
      */
     private int parseId(String value) {
@@ -198,7 +256,7 @@ public class ServiceRequestServlet extends HttpServlet {
     /**
      * Returns the user stored in the current session.
      * @param request the HTTP request
-     * @return the result of the operation
+     * @return the authenticated user, or null
      */
     private User loggedInUser(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
@@ -215,7 +273,7 @@ public class ServiceRequestServlet extends HttpServlet {
     /**
      * Redirects the browser to the appropriate application route.
      * @param request the HTTP request
-     * @param response the response
+     * @param response the HTTP response
      * @param result the result
      * @throws IOException if an I/O operation fails
      */
