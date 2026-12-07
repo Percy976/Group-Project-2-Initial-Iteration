@@ -1,7 +1,6 @@
 package com.marketplace.servlet;
 
-import com.marketplace.dao.JdbcReviewDAO;
-import com.marketplace.model.ServiceReview;
+import com.marketplace.service.ReviewService;
 import com.marketplace.model.User;
 
 import javax.servlet.ServletException;
@@ -23,7 +22,7 @@ import java.sql.SQLException;
 public class ReviewServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
-    private final JdbcReviewDAO reviewDAO = new JdbcReviewDAO();
+    private final ReviewService reviewService = new ReviewService();
 
     /**
      * Handles HTTP POST requests for this servlet.
@@ -102,10 +101,11 @@ public class ReviewServlet extends HttpServlet {
                               HttpServletResponse response,
                               int listingId, User user)
             throws SQLException, IOException {
-        ReviewFields fields = validatedFields(request);
 
-        if (!reviewDAO.createForEligibleRequest(listingId, user.getUserId(),
-                fields.title(), fields.description(), fields.rating())) {
+
+        if (!reviewService.create(listingId, user.getUserId(),
+                request.getParameter("title"), request.getParameter("description"),
+                Integer.parseInt(request.getParameter("rating")))) {
             redirectWithError(request, response, listingId, "ineligible");
             return;
         }
@@ -126,10 +126,11 @@ public class ReviewServlet extends HttpServlet {
                               int listingId, User user)
             throws SQLException, IOException {
         int reviewId = positiveInt(request.getParameter("reviewId"));
-        ReviewFields fields = validatedFields(request);
 
-        if (!reviewDAO.update(reviewId, listingId, user.getUserId(),
-                fields.title(), fields.description(), fields.rating())) {
+
+        if (!reviewService.update(reviewId, listingId, user.getUserId(),
+                request.getParameter("title"), request.getParameter("description"),
+                Integer.parseInt(request.getParameter("rating")))) {
             redirectWithError(request, response, listingId, "notowner");
             return;
         }
@@ -150,7 +151,7 @@ public class ReviewServlet extends HttpServlet {
                               int listingId, User user)
             throws SQLException, IOException {
         int reviewId = positiveInt(request.getParameter("reviewId"));
-        if (!reviewDAO.delete(reviewId, listingId, user.getUserId())) {
+        if (!reviewService.delete(reviewId, listingId, user.getUserId())) {
             redirectWithError(request, response, listingId, "notowner");
             return;
         }
@@ -167,33 +168,6 @@ public class ReviewServlet extends HttpServlet {
         if (parsed <= 0) throw new NumberFormatException("Expected positive ID");
         return parsed;
     }
-
-    /**
-     * Validates review title, description, and star rating.
-     * @param request the HTTP request
-     * @return the validated review fields
-     */
-    private static ReviewFields validatedFields(HttpServletRequest request) {
-        int rating = Integer.parseInt(request.getParameter("rating"));
-        String title = request.getParameter("title");
-        String description = request.getParameter("description");
-
-        if (rating < 1 || rating > 5 || title == null
-                || description == null) {
-            throw new IllegalArgumentException("Invalid review fields");
-        }
-        title = title.trim();
-        description = description.trim();
-        if (title.isEmpty() || title.length() > 150 || description.isEmpty()) {
-            throw new IllegalArgumentException("Invalid review length");
-        }
-        return new ReviewFields(title, description, rating);
-    }
-
-    /**
-     * Contains review form fields validated before persistence.
-     */
-    private record ReviewFields(String title, String description, int rating) { }
 
     /**
      * Redirects the customer with a review error indicator.

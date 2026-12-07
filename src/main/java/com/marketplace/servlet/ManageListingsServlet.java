@@ -3,6 +3,7 @@ package com.marketplace.servlet;
 
 import com.marketplace.dao.ManageListingDAO;
 import com.marketplace.model.User;
+import com.marketplace.service.ListingManagementService;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
@@ -11,7 +12,6 @@ import javax.servlet.http.*;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.SQLException;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -24,8 +24,7 @@ public class ManageListingsServlet extends HttpServlet {
 
     private final ManageListingDAO dao = new ManageListingDAO();
 
-    private static final Set<String> PRICE_TYPES =
-            Set.of("FIXED", "HOURLY", "NEGOTIABLE");
+    private final ListingManagementService service = new ListingManagementService();
 
     /**
      * Returns the user.
@@ -160,7 +159,7 @@ public class ManageListingsServlet extends HttpServlet {
 
                 boolean activate = "activate".equals(action);
 
-                dao.setActive(listingId, user.getUserId(), activate);
+                service.setActive(listingId, user.getUserId(), activate);
 
                 redirect(request, response,
                         activate ? "activated" : "removed");
@@ -173,43 +172,10 @@ public class ManageListingsServlet extends HttpServlet {
             }
 
             try {
-                String title = required(
-                        request.getParameter("title"), 150);
-
-                String description = required(
-                        request.getParameter("description"), 10000);
-
-                String category = required(
-                        request.getParameter("category"), 100);
-
-                String priceType =
-                        request.getParameter("priceType");
-
-                if (!PRICE_TYPES.contains(priceType)) {
-                    throw new IllegalArgumentException(
-                            "Select a valid price type.");
-                }
-
-                String priceText = request.getParameter("price");
-                BigDecimal price = null;
-
-                if (priceText != null && !priceText.isBlank()) {
-                    String cleaned = priceText.trim();
-
-                    if (!cleaned.matches(
-                            "[0-9]{1,8}(\\.[0-9]{1,2})?")) {
-                        throw new IllegalArgumentException(
-                                "Enter a valid price.");
-                    }
-
-                    price = new BigDecimal(cleaned);
-                } else if (!"NEGOTIABLE".equals(priceType)) {
-                    throw new IllegalArgumentException(
-                            "A price is required for fixed or hourly services.");
-                }
-
-                dao.update(listingId, user.getUserId(),
-                        title, description, category, price, priceType);
+                service.update(listingId, user.getUserId(),
+                        request.getParameter("title"), request.getParameter("description"),
+                        request.getParameter("category"), request.getParameter("priceType"),
+                        request.getParameter("price"));
 
                 redirect(request, response, "updated");
 
@@ -260,22 +226,6 @@ public class ManageListingsServlet extends HttpServlet {
         }
 
         throw new IllegalArgumentException("Invalid ID");
-    }
-
-    /**
-     * Validates required text and its maximum length.
-     * @param value the value
-     * @param maxLength the max length
-     * @return the result of the operation
-     */
-    private String required(String value, int maxLength) {
-        if (value == null || value.isBlank()
-                || value.trim().length() > maxLength) {
-            throw new IllegalArgumentException(
-                    "Complete all required fields within their length limits.");
-        }
-
-        return value.trim();
     }
 
     /**

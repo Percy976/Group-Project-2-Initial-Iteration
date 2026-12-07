@@ -3,6 +3,7 @@ package com.marketplace.servlet;
 
 import com.marketplace.dao.JdbcServiceRequestDAO;
 import com.marketplace.model.User;
+import com.marketplace.service.ServiceRequestService;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
@@ -10,7 +11,6 @@ import javax.servlet.http.*;
 
 import java.io.IOException;
 import java.sql.SQLException;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -24,8 +24,7 @@ public class ServiceRequestServlet extends HttpServlet {
     private final JdbcServiceRequestDAO dao =
             new JdbcServiceRequestDAO();
 
-    private static final Set<String> ACTIONS =
-            Set.of("accept", "decline", "complete", "cancel");
+    private final ServiceRequestService service = new ServiceRequestService();
 
     /**
      * Handles HTTP GET requests for this servlet.
@@ -117,7 +116,7 @@ public class ServiceRequestServlet extends HttpServlet {
                 return;
             }
 
-            if (!ACTIONS.contains(action)) {
+            if (!service.isStatusAction(action)) {
                 response.sendError(400, "Invalid action.");
                 return;
             }
@@ -127,22 +126,8 @@ public class ServiceRequestServlet extends HttpServlet {
             String providerResponse =
                     request.getParameter("providerResponse");
 
-            if (providerResponse == null) {
-                providerResponse = "";
-            }
-
-            providerResponse = providerResponse.trim();
-
-            if (providerResponse.length() > 2000) {
-                redirect(request, response, "invalid");
-                return;
-            }
-
-            boolean updated = dao.updateStatus(
-                    requestId,
-                    user.getUserId(),
-                    action,
-                    providerResponse);
+            boolean updated = service.updateStatus(requestId, user.getUserId(),
+                    action, providerResponse);
 
             redirect(request, response,
                     updated ? "updated" : "notallowed");
@@ -173,18 +158,14 @@ public class ServiceRequestServlet extends HttpServlet {
 
         String message = request.getParameter("message");
 
-        if (message == null || message.isBlank()
-                || message.trim().length() > 2000) {
-
-            response.sendRedirect(
-                    request.getContextPath()
-                            + "/listing?id=" + listingId
-                            + "&requestError=invalid");
+        boolean created;
+        try {
+            created = service.create(listingId, user.getUserId(), message);
+        } catch (IllegalArgumentException e) {
+            response.sendRedirect(request.getContextPath() + "/listing?id="
+                    + listingId + "&requestError=invalid");
             return;
         }
-
-        boolean created = dao.create(
-                listingId, user.getUserId(), message.trim());
 
         if (created) {
             redirect(request, response, "created");
