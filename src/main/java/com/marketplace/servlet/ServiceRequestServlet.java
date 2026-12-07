@@ -13,8 +13,10 @@ import javax.servlet.http.HttpSession;
 
 import com.marketplace.dao.JdbcServiceRequestDAO;
 import com.marketplace.model.User;
+import com.marketplace.service.EmailService;
 import com.marketplace.service.ServiceRequestService;
 import com.marketplace.service.request.ServiceRequestAuditObserver;
+import com.marketplace.service.request.ServiceRequestEmailObserver;
 import com.marketplace.service.request.ServiceRequestEventPublisher;
 import com.marketplace.service.request.ServiceRequestStatusEvent;
 
@@ -135,6 +137,10 @@ public class ServiceRequestServlet extends HttpServlet {
             String providerResponse =
                     request.getParameter("providerResponse");
 
+            JdbcServiceRequestDAO.NotificationDetails notificationDetails =
+                    dao.findNotificationDetails(
+                            requestId, user.getUserId(), action);
+
             boolean updated = service.updateStatus(
                     requestId,
                     user.getUserId(),
@@ -171,8 +177,14 @@ public class ServiceRequestServlet extends HttpServlet {
                 }
 
                 ServiceRequestStatusEvent event =
-                        new ServiceRequestStatusEvent(
-                                requestId, previousStatus, newStatus);
+                new ServiceRequestStatusEvent(
+                        requestId,
+                        previousStatus,
+                        newStatus,
+                        notificationDetails == null
+                                ? null : notificationDetails.getRecipientEmail(),
+                        notificationDetails == null
+                                ? null : notificationDetails.getListingTitle());
 
                 eventPublisher.notifyObservers(event);
             }
@@ -192,6 +204,8 @@ public class ServiceRequestServlet extends HttpServlet {
     @Override
     public void init() throws ServletException {
         eventPublisher.addObserver(new ServiceRequestAuditObserver());
+        eventPublisher.addObserver(
+                new ServiceRequestEmailObserver(new EmailService()));
     }
 
     /**

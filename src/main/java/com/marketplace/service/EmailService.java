@@ -1,5 +1,9 @@
 package com.marketplace.service;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Properties;
+
 import jakarta.mail.Authenticator;
 import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
@@ -8,10 +12,6 @@ import jakarta.mail.Session;
 import jakarta.mail.Transport;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
-
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.util.Properties;
 
 /** Sends password-reset messages through local Mailpit by default. */
 /**
@@ -128,4 +128,22 @@ public class EmailService {
         String value = System.getenv(name);
         return value == null || value.isBlank() ? fallback : value.trim();
     }
+
+    public void sendServiceRequestStatusNotification(
+        String recipientEmail,
+        int requestId,
+        String listingTitle,
+        String previousStatus,
+        String newStatus) throws MessagingException {
+
+    sendTextEmail(
+            recipientEmail,
+            "Service Request Status Updated",
+            "A service request for \"" + listingTitle
+                    + "\" has been updated.\n\n"
+                    + "Request ID: " + requestId + "\n"
+                    + "Previous status: " + previousStatus + "\n"
+                    + "New status: " + newStatus + "\n\n"
+                    + "Local Services Marketplace");
+}
 }

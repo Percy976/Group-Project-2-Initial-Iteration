@@ -1,11 +1,15 @@
 
 package com.marketplace.dao;
 
-import com.marketplace.util.DatabaseConnection;
-
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
+
+import com.marketplace.util.DatabaseConnection;
 
 /**
  * Provides JDBC access to service requests and their status transitions.
@@ -101,6 +105,24 @@ public class JdbcServiceRequestDAO {
          * @return whether the property is enabled
          */
         public boolean isReviewed() { return reviewed; }
+    }
+
+    public static class NotificationDetails {
+    private final String recipientEmail;
+    private final String listingTitle;
+
+    public NotificationDetails(String recipientEmail, String listingTitle) {
+        this.recipientEmail = recipientEmail;
+        this.listingTitle = listingTitle;
+    }
+
+    public String getRecipientEmail() {
+        return recipientEmail;
+    }
+
+    public String getListingTitle() {
+        return listingTitle;
+    }
     }
 
     /**
@@ -330,4 +352,51 @@ public class JdbcServiceRequestDAO {
             return stmt.executeUpdate() == 1;
         }
     }
+
+    public NotificationDetails findNotificationDetails(
+        int requestId, int userId, String action) throws SQLException {
+
+    boolean providerAction =
+            "accept".equals(action)
+            || "decline".equals(action)
+            || "complete".equals(action);
+
+    String sql = """
+        SELECT
+            CASE WHEN ? = 1 THEN c.email ELSE p.email END
+                AS recipient_email,
+            l.title AS listing_title
+        FROM service_requests sr
+        JOIN listings l ON sr.listing_id = l.listing_id
+        JOIN users c ON sr.customer_id = c.user_id
+        JOIN users p ON l.provider_id = p.user_id
+        WHERE sr.request_id = ?
+          AND (
+              (? = 1 AND l.provider_id = ?)
+              OR
+              (? = 0 AND sr.customer_id = ?)
+          )
+        """;
+
+    try (Connection conn = DatabaseConnection.getConnection();
+         PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+        stmt.setInt(1, providerAction ? 1 : 0);
+        stmt.setInt(2, requestId);
+        stmt.setInt(3, providerAction ? 1 : 0);
+        stmt.setInt(4, userId);
+        stmt.setInt(5, providerAction ? 1 : 0);
+        stmt.setInt(6, userId);
+
+        try (ResultSet rs = stmt.executeQuery()) {
+            if (rs.next()) {
+                return new NotificationDetails(
+                        rs.getString("recipient_email"),
+                        rs.getString("listing_title"));
+            }
+        }
+    }
+
+    return null;
+}
 }

@@ -1,8 +1,11 @@
 package com.marketplace.service.request;
 
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import com.marketplace.service.EmailService;
+
+import jakarta.mail.MessagingException;
 
 public class ServiceRequestEmailObserver implements ServiceRequestObserver {
 
@@ -17,11 +20,25 @@ public class ServiceRequestEmailObserver implements ServiceRequestObserver {
 
     @Override
     public void onStatusChanged(ServiceRequestStatusEvent event) {
-        LOGGER.info(
-                "Email notification requested for service request "
-                + event.getRequestId()
-                + " with new status "
-                + event.getNewStatus()
-        );
+
+        if (event.getRecipientEmail() == null
+                || event.getRecipientEmail().isBlank()) {
+            LOGGER.warning("No notification email address was found for request "
+                    + event.getRequestId());
+            return;
+        }
+
+        try {
+            emailService.sendServiceRequestStatusNotification(
+                    event.getRecipientEmail(),
+                    event.getRequestId(),
+                    event.getListingTitle(),
+                    event.getPreviousStatus(),
+                    event.getNewStatus());
+        } catch (MessagingException e) {
+            LOGGER.log(Level.WARNING,
+                    "Could not send notification for request "
+                            + event.getRequestId(), e);
+        }
     }
 }
