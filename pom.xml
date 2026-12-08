@@ -74,6 +74,13 @@
                                 <include>**/*.java</include>
                             </includes>
                         </resource>
+                        <resource>
+                            <directory>${project.basedir}</directory>
+                            <targetPath>WEB-INF</targetPath>
+                            <includes>
+                                <include>SETUP.md</include>
+                            </includes>
+                        </resource>
                     </webResources>
                 </configuration>
             </plugin>
