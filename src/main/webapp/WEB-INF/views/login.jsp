@@ -14,7 +14,6 @@
 
     <link rel="stylesheet"
           href="${pageContext.request.contextPath}/css/common.css">
-
     <link rel="stylesheet"
           href="${pageContext.request.contextPath}/css/auth.css">
 </head>
@@ -26,33 +25,71 @@
 </jsp:include>
 
 <main class="container auth-main">
-
     <section class="auth-card">
 
         <h1>Welcome back</h1>
         <p>Log in to your Local Services Marketplace account.</p>
 
-        <c:if test="${(param.registered eq '1')}">
-            <p class="message success" role="status">
-                Your account has been created. You can now log in.
-            </p>
+        <c:if test="${param.registered eq '1'}">
+            <c:choose>
+                <c:when test="${param.emailFailed eq '1'}">
+                    <p class="message error" role="alert">
+                        Your account was created, but the verification
+                        email could not be sent. Please request a new
+                        verification link below.
+                    </p>
+                </c:when>
+                <c:otherwise>
+                    <p class="message success" role="status">
+                        Your account was created. Check your email and
+                        verify your address before logging in.
+                        The verification link expires in 30 minutes.
+                    </p>
+                </c:otherwise>
+            </c:choose>
         </c:if>
 
-        <c:if test="${(param.loggedOut eq '1')}">
+        <c:choose>
+            <c:when test="${param.verification eq 'success'}">
+                <p class="message success" role="status">
+                    Your email address has been verified.
+                    You can now log in.
+                </p>
+            </c:when>
+
+            <c:when test="${param.verification eq 'invalid'}">
+                <p class="message error" role="alert">
+                    This verification link is invalid, expired,
+                    or has already been used.
+                    Try logging in if you already verified your email,
+                    or request a new link below.
+                </p>
+            </c:when>
+
+            <c:when test="${param.verification eq 'unavailable'}">
+                <p class="message error" role="alert">
+                    Email verification is temporarily unavailable.
+                    Please try your link again later.
+                </p>
+            </c:when>
+        </c:choose>
+
+        <c:if test="${param.loggedOut eq '1'}">
             <p class="message success" role="status">
                 You have been logged out.
             </p>
         </c:if>
 
-        <c:if test="${(param.reset eq '1')}">
+        <c:if test="${param.reset eq '1'}">
             <p class="message success" role="status">
-                Your password has been reset. You can now log in.
+                Your password has been reset.
+                Email verification is still required before logging in.
             </p>
         </c:if>
 
         <c:if test="${requestScope.error != null}">
             <p class="message error" role="alert">
-                <c:out value="${requestScope.error}"/>
+                <c:out value="${requestScope.error}" />
             </p>
         </c:if>
 
@@ -89,8 +126,14 @@
             <button type="submit" class="btn btn-primary">
                 Log In
             </button>
-
         </form>
+
+        <p class="auth-footer">
+            Need a verification email?
+            <a href="${pageContext.request.contextPath}/resend-verification">
+                Request a new link
+            </a>
+        </p>
 
         <p class="auth-footer">
             New here?
@@ -100,7 +143,6 @@
         </p>
 
     </section>
-
 </main>
 
 <footer>

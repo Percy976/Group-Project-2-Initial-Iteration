@@ -13,11 +13,12 @@ import javax.servlet.http.HttpSession;
 
 import com.marketplace.model.User;
 import com.marketplace.service.AuthService;
-import com.marketplace.service.EmailService;
+import com.marketplace.service.EmailVerificationService;
+
 import jakarta.mail.MessagingException;
 
 /**
- * Displays and processes account registration.
+ * Displays registration and creates accounts requiring email verification.
  */
 @WebServlet("/register")
 public class RegisterServlet extends HttpServlet {
@@ -25,23 +26,19 @@ public class RegisterServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
 
     private final AuthService authService = new AuthService();
-    private final EmailService emailService = new EmailService();
+    private final EmailVerificationService verificationService =
+            new EmailVerificationService();
 
-    /**
-     * Handles HTTP GET requests for this servlet.
-     * @param request the HTTP request
-     * @param response the response
-     * @throws ServletException if the servlet cannot complete the request
-     * @throws IOException if an I/O operation fails
-     */
     @Override
-    protected void doGet(HttpServletRequest request,
-                         HttpServletResponse response)
+    protected void doGet(
+            HttpServletRequest request,
+            HttpServletResponse response)
             throws ServletException, IOException {
 
         response.setHeader("Cache-Control", "no-store");
 
         HttpSession session = request.getSession();
+
         if (session.getAttribute("csrfToken") == null) {
             session.setAttribute(
                     "csrfToken", UUID.randomUUID().toString());
@@ -50,16 +47,10 @@ public class RegisterServlet extends HttpServlet {
         showForm(request, response);
     }
 
-    /**
-     * Handles HTTP POST requests for this servlet.
-     * @param request the HTTP request
-     * @param response the response
-     * @throws ServletException if the servlet cannot complete the request
-     * @throws IOException if an I/O operation fails
-     */
     @Override
-    protected void doPost(HttpServletRequest request,
-                          HttpServletResponse response)
+    protected void doPost(
+            HttpServletRequest request,
+            HttpServletResponse response)
             throws ServletException, IOException {
 
         request.setCharacterEncoding("UTF-8");
@@ -67,6 +58,7 @@ public class RegisterServlet extends HttpServlet {
 
         HttpSession session = request.getSession(false);
         String submittedToken = request.getParameter("csrfToken");
+
         Object expectedToken = session == null
                 ? null : session.getAttribute("csrfToken");
 
@@ -83,7 +75,8 @@ public class RegisterServlet extends HttpServlet {
                 request.getParameter("confirmPassword");
 
         if (password == null || !password.equals(confirmation)) {
-            request.setAttribute("error", "Passwords do not match.");
+            request.setAttribute(
+                    "error", "Passwords do not match.");
             showForm(request, response);
             return;
         }
@@ -97,49 +90,56 @@ public class RegisterServlet extends HttpServlet {
         user.setBio("");
 
         try {
-            authService.register(user, password);
+            int userId = authService.register(user, password);
 
-            // Email delivery is best-effort: a Mailpit outage must not undo
-            // a successfully created account or cause duplicate registrations.
+            boolean emailSent = true;
+
             try {
-                emailService.sendRegistrationConfirmation(
-                        user.getEmail(), user.getFirstName());
-            } catch (MessagingException | IllegalStateException e) {
+                verificationService.sendVerification(userId);
+
+            } catch (SQLException | MessagingException
+                    | IllegalStateException e) {
+
+                emailSent = false;
+
                 getServletContext().log(
-                        "Registration confirmation email could not be sent", e);
+                        "Account created, but verification email "
+                                + "could not be sent.", e);
             }
 
             session.setAttribute(
                     "csrfToken", UUID.randomUUID().toString());
 
+            // Account creation succeeded even if SMTP failed.
+            // The user can request another verification email.
             response.sendRedirect(
-                    request.getContextPath() + "/login?registered=1");
+                    request.getContextPath()
+                            + "/login?registered=1"
+                            + (emailSent ? "" : "&emailFailed=1"));
 
         } catch (IllegalArgumentException e) {
             request.setAttribute("error", e.getMessage());
             showForm(request, response);
 
         } catch (SQLException e) {
-            getServletContext().log("Account registration failed", e);
+            getServletContext().log(
+                    "Account registration failed.", e);
+
             response.setStatus(
                     HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+
             request.setAttribute(
                     "error",
                     "Registration is temporarily unavailable. "
-                    + "Please try again later.");
+                            + "Please try again later.");
+
             showForm(request, response);
         }
     }
 
-    /**
-     * Renders the form with the current state and feedback.
-     * @param request the HTTP request
-     * @param response the response
-     * @throws ServletException if the servlet cannot complete the request
-     * @throws IOException if an I/O operation fails
-     */
-    private void showForm(HttpServletRequest request,
-                          HttpServletResponse response)
+    private void showForm(
+            HttpServletRequest request,
+            HttpServletResponse response)
             throws ServletException, IOException {
 
         request.getRequestDispatcher(

@@ -12,20 +12,16 @@ import com.marketplace.model.User;
 import com.marketplace.util.DatabaseConnection;
 
 /**
- * Stores and retrieves user accounts using JDBC and MySQL.
+ * Stores and retrieves marketplace users using JDBC.
  */
 public class JdbcUserDAO implements UserDAO {
 
     private static final String USER_COLUMNS =
             "user_id, username, email, first_name, last_name, "
-            + "phone, bio, is_admin, created_at";
+            + "phone, bio, is_admin, email_verified, created_at";
 
     /**
-     * Persists a new record after applying the relevant ownership and validation constraints.
-     * @param user the user
-     * @param passwordHash the password hash
-     * @return the identifier of the created record
-     * @throws SQLException if the database operation fails
+     * New accounts must verify their email before logging in.
      */
     @Override
     public int create(User user, String passwordHash)
@@ -34,8 +30,8 @@ public class JdbcUserDAO implements UserDAO {
         String sql = """
                 INSERT INTO users
                     (username, email, password_hash, first_name,
-                     last_name, phone, bio, is_admin)
-                VALUES (?, ?, ?, ?, ?, ?, ?, FALSE)
+                     last_name, phone, bio, is_admin, email_verified)
+                VALUES (?, ?, ?, ?, ?, ?, ?, FALSE, FALSE)
                 """;
 
         try (Connection connection = DatabaseConnection.getConnection();
@@ -60,18 +56,15 @@ public class JdbcUserDAO implements UserDAO {
                 }
             }
 
-            throw new SQLException("Generated user ID was not returned.");
+            throw new SQLException(
+                    "Generated user ID was not returned.");
         }
     }
 
-    /**
-     * Looks up a single record by its identifier.
-     * @param userId the user id
-     * @return an optional result when a matching value exists
-     * @throws SQLException if the database operation fails
-     */
     @Override
-    public Optional<User> findById(int userId) throws SQLException {
+    public Optional<User> findById(int userId)
+            throws SQLException {
+
         String sql = "SELECT " + USER_COLUMNS
                 + " FROM users WHERE user_id = ?";
 
@@ -89,12 +82,6 @@ public class JdbcUserDAO implements UserDAO {
         }
     }
 
-    /**
-     * Finds a user account by username.
-     * @param username the username
-     * @return an optional result when a matching value exists
-     * @throws SQLException if the database operation fails
-     */
     @Override
     public Optional<User> findByUsername(String username)
             throws SQLException {
@@ -105,12 +92,6 @@ public class JdbcUserDAO implements UserDAO {
         return findByText(sql, username);
     }
 
-    /**
-     * Finds a user account by email address.
-     * @param email the email
-     * @return an optional result when a matching value exists
-     * @throws SQLException if the database operation fails
-     */
     @Override
     public Optional<User> findByEmail(String email)
             throws SQLException {
@@ -121,15 +102,9 @@ public class JdbcUserDAO implements UserDAO {
         return findByText(sql, email);
     }
 
-    /**
-     * Retrieves the stored password hash used to authenticate a user.
-     * @param username the username
-     * @return an optional result when a matching value exists
-     * @throws SQLException if the database operation fails
-     */
     @Override
-    public Optional<String> findPasswordHashByUsername(String username)
-            throws SQLException {
+    public Optional<String> findPasswordHashByUsername(
+            String username) throws SQLException {
 
         String sql = """
                 SELECT password_hash
@@ -153,13 +128,13 @@ public class JdbcUserDAO implements UserDAO {
     }
 
     /**
-     * Saves permitted account profile changes.
-     * @param user the user
-     * @return true if the operation succeeds; false otherwise
-     * @throws SQLException if the database operation fails
+     * Updates profile fields without accepting verification or admin
+     * flags from the supplied User object.
      */
     @Override
-    public boolean updateProfile(User user) throws SQLException {
+    public boolean updateProfile(User user)
+            throws SQLException {
+
         String sql = """
                 UPDATE users
                 SET email = ?, first_name = ?, last_name = ?,
@@ -182,13 +157,6 @@ public class JdbcUserDAO implements UserDAO {
         }
     }
 
-    /**
-     * Executes a parameterized query for a user using a text key.
-     * @param sql the sql
-     * @param value the value
-     * @return an optional result when a matching value exists
-     * @throws SQLException if the database operation fails
-     */
     private Optional<User> findByText(String sql, String value)
             throws SQLException {
 
@@ -206,13 +174,9 @@ public class JdbcUserDAO implements UserDAO {
         }
     }
 
-    /**
-     * Maps the current result-set row into a User model.
-     * @param result the result
-     * @return the result of the operation
-     * @throws SQLException if the database operation fails
-     */
-    private User mapUser(ResultSet result) throws SQLException {
+    private User mapUser(ResultSet result)
+            throws SQLException {
+
         User user = new User();
 
         user.setUserId(result.getInt("user_id"));
@@ -223,8 +187,10 @@ public class JdbcUserDAO implements UserDAO {
         user.setPhoneNumber(result.getString("phone"));
         user.setBio(result.getString("bio"));
         user.setAdmin(result.getBoolean("is_admin"));
+        user.setEmailVerified(result.getBoolean("email_verified"));
 
         Timestamp createdAt = result.getTimestamp("created_at");
+
         if (createdAt != null) {
             user.setCreatedAt(createdAt.toLocalDateTime());
         }

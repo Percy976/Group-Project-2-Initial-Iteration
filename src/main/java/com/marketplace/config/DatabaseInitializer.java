@@ -1,4 +1,3 @@
-
 package com.marketplace.config;
 
 import java.io.BufferedReader;
@@ -11,13 +10,11 @@ import java.sql.Statement;
 import java.util.stream.Collectors;
 
 /**
- * Creates and seeds the database schema required by the marketplace.
+ * Creates the database, applies verification migration,
+ * and loads demonstration data.
  */
 public class DatabaseInitializer {
 
-    /**
-     * Initializes the database schema and seed data.
-     */
     public static void initialize() {
 
         String url = "jdbc:mysql://localhost:3306/";
@@ -26,8 +23,7 @@ public class DatabaseInitializer {
 
         if (password == null) {
             throw new IllegalStateException(
-                    "MARKETPLACE_DB_PASSWORD is not configured."
-            );
+                    "MARKETPLACE_DB_PASSWORD is not configured.");
         }
 
         try {
@@ -37,28 +33,29 @@ public class DatabaseInitializer {
                          DriverManager.getConnection(url, user, password)) {
 
                 executeSqlFile(connection, "db/database_setup.sql");
-                executeSqlFile(connection, "db/marketplace_seed_listings.sql");
-                executeSqlFile(connection, "db/marketplace_seed_reviews.sql");
+
+                // Adds verification support to new and existing databases.
+                executeSqlFile(connection, "db/email_verification.sql");
+
+                executeSqlFile(
+                        connection, "db/marketplace_seed_listings.sql");
+
+                executeSqlFile(
+                        connection, "db/marketplace_seed_reviews.sql");
 
                 System.out.println(
-                        "Database initialization completed successfully."
-                );
+                        "Database initialization completed successfully.");
             }
 
         } catch (Exception e) {
             throw new IllegalStateException(
-                    "Database initialization failed.", e
-            );
+                    "Database initialization failed.", e);
         }
     }
 
-    /**
-     * Loads and executes SQL statements from a bundled resource.
-     * @param connection the connection
-     * @param resourcePath the resource path
-     */
     private static void executeSqlFile(
-            Connection connection, String resourcePath) throws Exception {
+            Connection connection, String resourcePath)
+            throws Exception {
 
         try (InputStream input =
                      DatabaseInitializer.class.getClassLoader()
@@ -66,22 +63,22 @@ public class DatabaseInitializer {
 
             if (input == null) {
                 throw new IllegalStateException(
-                        "SQL file not found: " + resourcePath
-                );
+                        "SQL file not found: " + resourcePath);
             }
 
             String sql;
 
             try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(input, StandardCharsets.UTF_8))) {
+                    new InputStreamReader(
+                            input, StandardCharsets.UTF_8))) {
 
                 sql = reader.lines()
-                        .filter(line -> !line.trim().startsWith("--"))
+                        .filter(line ->
+                                !line.trim().startsWith("--"))
                         .collect(Collectors.joining("\n"));
             }
 
             try (Statement statement = connection.createStatement()) {
-
                 for (String command : sql.split(";")) {
                     if (!command.isBlank()) {
                         statement.execute(command.trim());
