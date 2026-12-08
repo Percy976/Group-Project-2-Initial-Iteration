@@ -16,7 +16,7 @@ import com.marketplace.model.User;
 import com.marketplace.service.AuthService;
 
 /**
- * Displays the login form and authenticates users.
+ * Displays login and authenticates verified accounts.
  */
 @WebServlet("/login")
 public class LoginServlet extends HttpServlet {
@@ -25,16 +25,10 @@ public class LoginServlet extends HttpServlet {
 
     private final AuthService authService = new AuthService();
 
-    /**
-     * Handles HTTP GET requests for this servlet.
-     * @param request the HTTP request
-     * @param response the response
-     * @throws ServletException if the servlet cannot complete the request
-     * @throws IOException if an I/O operation fails
-     */
     @Override
-    protected void doGet(HttpServletRequest request,
-                         HttpServletResponse response)
+    protected void doGet(
+            HttpServletRequest request,
+            HttpServletResponse response)
             throws ServletException, IOException {
 
         response.setHeader("Cache-Control", "no-store");
@@ -54,24 +48,18 @@ public class LoginServlet extends HttpServlet {
         showForm(request, response);
     }
 
-    /**
-     * Handles HTTP POST requests for this servlet.
-     * @param request the HTTP request
-     * @param response the response
-     * @throws ServletException if the servlet cannot complete the request
-     * @throws IOException if an I/O operation fails
-     */
     @Override
-    protected void doPost(HttpServletRequest request,
-                          HttpServletResponse response)
+    protected void doPost(
+            HttpServletRequest request,
+            HttpServletResponse response)
             throws ServletException, IOException {
 
         request.setCharacterEncoding("UTF-8");
         response.setHeader("Cache-Control", "no-store");
 
         HttpSession session = request.getSession(false);
-
         String submittedToken = request.getParameter("csrfToken");
+
         Object expectedToken = session == null
                 ? null : session.getAttribute("csrfToken");
 
@@ -95,7 +83,7 @@ public class LoginServlet extends HttpServlet {
                 return;
             }
 
-            // Replace the previous session after successful login.
+            // Replace the session only after successful authentication.
             session.invalidate();
 
             HttpSession newSession = request.getSession(true);
@@ -104,11 +92,14 @@ public class LoginServlet extends HttpServlet {
             newSession.setAttribute(
                     "csrfToken", UUID.randomUUID().toString());
 
-            response.sendRedirect(
-                    request.getContextPath() + "/");
+            response.sendRedirect(request.getContextPath() + "/");
+
+        } catch (IllegalArgumentException e) {
+            request.setAttribute("error", e.getMessage());
+            showForm(request, response);
 
         } catch (SQLException e) {
-            getServletContext().log("Login failed", e);
+            getServletContext().log("Login failed.", e);
 
             response.setStatus(
                     HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
@@ -116,21 +107,15 @@ public class LoginServlet extends HttpServlet {
             request.setAttribute(
                     "error",
                     "Login is temporarily unavailable. "
-                    + "Please try again later.");
+                            + "Please try again later.");
 
             showForm(request, response);
         }
     }
 
-    /**
-     * Renders the form with the current state and feedback.
-     * @param request the HTTP request
-     * @param response the response
-     * @throws ServletException if the servlet cannot complete the request
-     * @throws IOException if an I/O operation fails
-     */
-    private void showForm(HttpServletRequest request,
-                          HttpServletResponse response)
+    private void showForm(
+            HttpServletRequest request,
+            HttpServletResponse response)
             throws ServletException, IOException {
 
         request.getRequestDispatcher(

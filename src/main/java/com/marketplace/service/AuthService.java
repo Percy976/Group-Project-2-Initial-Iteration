@@ -17,24 +17,14 @@ public class AuthService {
 
     private final UserDAO userDAO;
 
-    /**
-     * Creates a new AuthService instance.
-     */
     public AuthService() {
         this(new JdbcUserDAO());
     }
 
-    /**
-     * Creates a new AuthService instance.
-     * @param userDAO the user dao
-     */
     public AuthService(UserDAO userDAO) {
         this.userDAO = Objects.requireNonNull(userDAO);
     }
 
-    /**
-     * Registers a regular user and returns the generated account ID.
-     */
     public int register(User user, String password)
             throws SQLException {
 
@@ -49,7 +39,7 @@ public class AuthService {
         if (!username.matches("[A-Za-z0-9_]{3,50}")) {
             throw new IllegalArgumentException(
                     "Username must contain 3–50 letters, numbers, "
-                    + "or underscores.");
+                            + "or underscores.");
         }
 
         String email = required(user.getEmail(), "Email", 255)
@@ -73,8 +63,10 @@ public class AuthService {
                 user.getLastName(), "Last name", 100);
 
         String phone = user.getPhoneNumber();
+
         if (phone != null) {
             phone = phone.trim();
+
             if (phone.length() > 30) {
                 throw new IllegalArgumentException(
                         "Phone number must be 30 characters or fewer.");
@@ -82,6 +74,7 @@ public class AuthService {
         }
 
         String bio = user.getBio();
+
         if (bio != null && bio.length() > 5000) {
             throw new IllegalArgumentException(
                     "Bio must be 5,000 characters or fewer.");
@@ -93,6 +86,7 @@ public class AuthService {
         user.setLastName(lastName);
         user.setPhoneNumber(phone);
         user.setAdmin(false);
+        user.setEmailVerified(false);
 
         if (userDAO.findByUsername(username).isPresent()
                 || userDAO.findByEmail(email).isPresent()) {
@@ -106,19 +100,20 @@ public class AuthService {
             int userId = userDAO.create(user, passwordHash);
             user.setUserId(userId);
             return userId;
+
         } catch (SQLException e) {
-            // Handles duplicate registrations arriving simultaneously.
             if (e.getErrorCode() == 1062) {
                 throw new IllegalArgumentException(
                         "That username or email is already registered.");
             }
+
             throw e;
         }
     }
 
     /**
-     * Returns the user when credentials are valid.
-     * Database failures are propagated rather than treated as bad passwords.
+     * Checks credentials before checking verification status.
+     * Unverified accounts never receive an authenticated session.
      */
     public Optional<User> login(String username, String password)
             throws SQLException {
@@ -142,19 +137,25 @@ public class AuthService {
             return Optional.empty();
         }
 
-        return userDAO.findByUsername(cleanedUsername);
+        Optional<User> result =
+                userDAO.findByUsername(cleanedUsername);
+
+        if (result.isPresent()
+                && !result.get().isEmailVerified()) {
+            throw new IllegalArgumentException(
+                    "Please verify your email address before logging in. "
+                            + "Use the verification email or request a new link.");
+        }
+
+        return result;
     }
 
-    /**
-     * Validates required text and its maximum length.
-     * @param value the value
-     * @param label the label
-     * @param maxLength the max length
-     * @return the result of the operation
-     */
-    private String required(String value, String label, int maxLength) {
+    private String required(
+            String value, String label, int maxLength) {
+
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(label + " is required.");
+            throw new IllegalArgumentException(
+                    label + " is required.");
         }
 
         String cleaned = value.trim();
@@ -162,7 +163,7 @@ public class AuthService {
         if (cleaned.length() > maxLength) {
             throw new IllegalArgumentException(
                     label + " must be " + maxLength
-                    + " characters or fewer.");
+                            + " characters or fewer.");
         }
 
         return cleaned;
